@@ -1,0 +1,69 @@
+
+services:
+  # SERVICIO DE VISUALIZACIÓN (GRAFANA)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana_monitor
+    restart: unless-stopped
+    ports:
+      - "3000:3000" 
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus # Asegura que Prometheus inicie primero
+
+  # SERVICIO DE RECOLECCIÓN DE MÉTRICAS (PROMETHEUS)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus_collector
+    restart: unless-stopped
+    ports:
+      - "9090:9090" #acceso a la interfaz
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro # Mapea archivo de configuración
+      - prometheus-data:/prometheus
+    environment: 
+      - TZ=America/Mexico_City 
+
+  #SERVIDOR LINUX A MONITOREAR (TARGET)
+  linux_target:
+    build: . # Usa el Dockerfile 
+    container_name: backup_server
+    restart: unless-stopped
+    ports:
+      - "2222:22" # Mapea el puerto SSH interno (22) al puerto 2222 de Windows
+      - "9100:9100" # Puerto del Node Exporter
+    privileged: true # Necesario para tareas como SSH y cron/systemd
+    volumes:
+      - ./backup.sh:/usr/local/bin/backup.sh:ro # Mapea el script de backup
+      - ./ssh_keys:/root/.ssh # Mapea las claves SSH para Rsync
+      - target-data:/data # Directorio para datos y backups
+    environment: 
+      - TZ=America/Mexico_City 
+    entrypoint: /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf #supervisor para correr múltiples servicios (SSH, Cron, Node Exporter)
+
+
+  # 4. SERVIDOR DE DESTINO (RECEPCIÓN DEL BACKUP)
+  backup_destination:
+    build: 
+      context: .
+      dockerfile: Dockerfile.Destination # nuevo Dockerfile
+    container_name: backup_dest_server
+    restart: unless-stopped
+    ports:
+      - "2223:22"
+    volumes:
+      - destination-data:/var/backups # Aquí se guardarán los backups
+    environment: 
+      - TZ=America/Mexico_City 
+    healthcheck:
+      test: ["CMD-SHELL", "ssh-keyscan -p 22 -t rsa localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  grafana-data:
+  prometheus-data:
+  target-data:
+  destination-data: 

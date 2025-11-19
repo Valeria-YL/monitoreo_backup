@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s # Recoger métricas cada 15 segundos.
+
+scrape_configs:
+  - job_name: 'prometheus' # Métrica del propio Prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'linux_servers' # Métrica de tu servidor de backup
+    static_configs:
+      # Apunta al nombre del contenedor y al puerto del Node Exporter (9100)
+      - targets: ['linux_target:9100']

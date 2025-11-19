@@ -1,0 +1,30 @@
+FROM ubuntu:20.04
+
+# Instala SSH, Supervisor, rsync y herramientas
+RUN apt-get update && \
+    apt-get install -y openssh-server supervisor net-tools procps rsync && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Genera claves de host SSH
+RUN ssh-keygen -A
+
+# Configuración de SSH (Permitir Root Login por Clave)
+RUN sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/' /etc/ssh/sshd_config && \
+    sed -i 's/#PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config && \
+    sed -i 's/#PubkeyAuthentication yes/PubkeyAuthentication yes/' /etc/ssh/sshd_config && \
+    sed -i 's/UsePAM yes/UsePAM no/' /etc/ssh/sshd_config && \
+    mkdir -p /run/sshd && \
+    chmod 700 /root
+
+# Inyección Robusta de la Clave Pública para Root
+RUN mkdir -p /root/.ssh && \
+    echo "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC/saV/uNOeRi8Vl+tuCMYq7jkF2lzh3xnp+mbZE2mXaEfTahNX2s0VJ2FozvSyBZypEj053CxOeE63FuV51YRr6Dz0a9WKTkduMic0xhNLemVZg9WOSzpgJlXlCxCHYSkFvz35K/EAVDtEqLH2AvEMHRwvvGC9p70cIop4bKqoXqCFymK/0OfIBs3e3DQeZxyZrNoQiRZScc2reXB1mBUBiEkn17GKCVFT23b6zIa3S61VIof46ToQfw/rFRvvCENrPXxEbR7KyAda27U1HxQHmUb41cnp7T+Ox0TkGogEddY1TqUIn/uyXpt8s1oWBsE7/VZH8FCB2NbimoCVP090sUfxJ2v7WmylVQ92VYT2Z92g632cjPeivnM9woN/7WD3Lvw0oXUeRbLi5VBjin692KqH+a6jLaMP3hGxjX6WBHQPvmYklG0LwG+TF3FC9C1LvHRxsDZXdseLPnVPVkfPDIAjRLzrQSobu1q6n4KuPvkz74ntPx8R1jGL+2DD/nk= root@951df5c6661f" >> /root/.ssh/authorized_keys && \
+    chmod 700 /root/.ssh && \
+    chmod 600 /root/.ssh/authorized_keys
+# Configuración de Supervisor para correr SSH
+COPY supervisord_dest.conf /etc/supervisor/conf.d/supervisord.conf
+
+EXPOSE 22
+
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
